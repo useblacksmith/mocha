@@ -2,7 +2,7 @@
 
 Speed up Mocha execution by only running tests impacted by a change.
 
-> **Beta** The plugin is under active development; options and the cache format may change between releases. Please report any issues in the [GitHub repository](https://github.com/useblacksmith/mocha/issues)
+> **Beta** The plugin is under active development; options and the record format may change between releases. Please report any issues in the [GitHub repository](https://github.com/useblacksmith/mocha/issues)
 
 ## Usage
 
@@ -57,15 +57,17 @@ modules resolve by change (`exports`, `imports`, `type`, `main`, `name`). A chan
 anything else in a `package.json` reruns only the test files that read the
 file themselves or that a `dependencies` rule maps it to.
 
-Changes to the `mocha`, `babel` or `browserslist` field of `package.json`, to `tsconfig.json`,
-`.mocharc.*` or the workflow file run everything.
+Changes to the `mocha`, `babel` or `browserslist` field of `package.json`, to `tsconfig.json` or
+`.mocharc.*` run everything.
 
 Each run ends with a summary of what it ran and skipped and how it ended, then the same as JSON for whatever collects the job's logs:
 
 ```
-[blacksmith] summary: passed; ran 28 of 540 spec files, skipped 512 unaffected; tests: 310 passed, 0 failed, 2 skipped; dependency cache restored, saved; plugin took 1.2s
+[blacksmith] summary: passed; ran 28 of 540 spec files, skipped 512 unaffected; tests: 310 passed, 0 failed, 2 skipped; dependency record restored, saved; plugin took 1.2s
 [blacksmith] run {"v":1,"plugin":"@useblacksmith/mocha","version":"1.0.0","runner":"mocha","outcome":"passed","files":{"total":540,"affected":28,"skipped":512,"ran":28,"failed":0},...}
 ```
+
+On a Blacksmith runner the plugin also sends that JSON to the runner, with the repository's id, so Blacksmith can show what test selection saved. It sends nothing else, does not wait for an answer, and a report that is not taken changes nothing about the run.
 
 ## Narrowing
 
@@ -118,7 +120,6 @@ Options go in `blacksmith-mocha.json` in the directory Mocha runs from:
 |---|---|---|
 | `dependencies` | `{}` | Spec file glob → globs of files those spec files depend on that nothing reads, e.g. `{ "test/e2e/**": ["docker/**"] }`. Globs are relative to the repository root. |
 | `services` | `{}` | A database or a mock service is not a file a test reads. The plugin records which `host:port` each test talks to; this maps those to globs of the files that define what answers there, e.g. `{ "localhost:5432": ["db/migrations/**"] }`. |
-| `maxShards` | `20` | The largest `--shard` count accepted; a run split further fails. Each shard looks up the records of all shards up to this number, so changing the count reruns nothing. |
 | `cacheKey` | none | Metadata used for skipping is keyed by working directory, test configuration and runtime (Node major version, OS, architecture). Set this if you need additional granularity, e.g. a job matrix that runs the same suite against different databases, services or environment variables. |
 
 ## Caveats
