@@ -67,14 +67,18 @@ Each run ends with a summary of what it ran and skipped and how it ended, then t
 [blacksmith] run {"v":1,"plugin":"@useblacksmith/mocha","version":"1.0.0","runner":"mocha","outcome":"passed","files":{"total":540,"affected":28,"skipped":512,"ran":28,"failed":0},...}
 ```
 
-On a Blacksmith runner the plugin also sends that JSON to the runner, with the repository's id, so Blacksmith can show what test selection saved. It sends nothing else, does not wait for an answer, and a report that is not taken changes nothing about the run.
+A run does not wait for the record store to take a record that fits in one request: the summary then reads `saving in the background` where it would read `saved`, and the JSON has `"saving":true`.
+
+On a Blacksmith runner the plugin also sends that JSON to the runner, with the repository's id, so Blacksmith can show what test selection saved. A run that did not wait for its record sends the JSON once the store has answered, with whether the record was saved. It sends nothing else, does not wait for an answer, and a report that is not taken changes nothing about the run.
 
 ## Narrowing
 
 A change to an ES module does not rerun every spec file that loaded it. The
-recorder notes, for each spec file, which top-level functions its tests and
-hooks entered in every module it loaded, and a change to the body of a
-function reruns the spec files that entered it. What else in a file counts as
+recorder notes, for each spec file, which functions its tests and hooks
+entered in every module it loaded, or read the text of, and a change to the
+body of a function reruns those spec files. That holds for top-level
+functions and for the ones inside another declaration: a class's methods, an
+object's, a function handed to a call. What else in a file counts as
 changed for whom is as in
 [the Jest plugin](../jest/README.md#narrowing).
 
@@ -96,9 +100,13 @@ coverage (`NODE_V8_COVERAGE`, as c8 sets, or nyc), where the added calls
 would be counted; `BLACKSMITH_MOCHA_NARROW=0` turns it off too.
 
 To record function entries the recorder adds one call at the start of each
-top-level function and of the module, before any other loader compiles it.
+top-level function, of each function inside another declaration and of the
+module, before any other loader compiles it.
 Line numbers stay as they are; columns on the first line of a function and
-of the file move right.
+of the file move right. A function's text (`fn.toString()`) comes back without the
+added call, so a snapshot of a function's source is the same with the
+recorder and without; only an arrow function whose body is an expression with a `/` or a template
+string in it reads with brackets around that body (`() => (a / b)`).
 
 ## Options
 
@@ -121,6 +129,8 @@ Options go in `blacksmith-mocha.json` in the directory Mocha runs from:
 | `dependencies` | `{}` | Spec file glob → globs of files those spec files depend on that nothing reads, e.g. `{ "test/e2e/**": ["docker/**"] }`. Globs are relative to the repository root. |
 | `services` | `{}` | A database or a mock service is not a file a test reads. The plugin records which `host:port` each test talks to; this maps those to globs of the files that define what answers there, e.g. `{ "localhost:5432": ["db/migrations/**"] }`. |
 | `cacheKey` | none | Metadata used for skipping is keyed by working directory, test configuration and runtime (Node major version, OS, architecture). Set this if you need additional granularity, e.g. a job matrix that runs the same suite against different databases, services or environment variables. |
+| `ignore` | `[]` | Globs of files whose changes rerun no test, e.g. generated files: `["src/generated/**"]`. Globs are relative to the repository root. |
+| `seed` | `true` | On a branch other than the default one, a test file with no record on the branch, its base branch or the default branch is skipped on the record of its last run on any other branch, and the run's own records are offered to other branches the same way. `false` turns both off: the run reads and saves records of its own branch only, besides reading the base and default branch. |
 
 ## Caveats
 
